@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Music Lab</title>
+<style>
+  :root {
+    --bg: #100e1c;
+    --surface: #18152b;
+    --surface2: #211d3c;
+    --accent: #c084fc;
+    --accent2: #2dd4bf;
+    --text: #e7e4f5;
+    --dim: #756f9c;
+    --success: #2ecc71;
+    --danger: #e74c3c;
+    --border: #2c2750;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', system-ui, 'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  header {
+    background: linear-gradient(135deg, #1b1733 0%, #2a2156 100%);
+    border-bottom: 2px solid var(--accent);
+    padding: 18px 28px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .logo { font-size: 2rem; line-height: 1; }
+  .header-text h1 { font-size: 1.55rem; font-weight: 700; color: var(--accent); }
+  .header-text p  { font-size: 0.82rem; color: var(--dim); margin-top: 2px; }
+
+  main {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 22px 18px;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px;
+  }
+  .card-title {
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1.3px;
+    color: var(--dim);
+    margin-bottom: 13px;
+  }
+  .span2 { grid-column: 1 / -1; }
+
+  .controls { display: flex; gap: 9px; flex-wrap: wrap; align-items: center; margin-bottom: 13px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 8px 16px; border-radius: 8px; border: none;
+    font-size: 0.86rem; font-weight: 600; cursor: pointer;
+    transition: filter 0.12s, transform 0.12s;
+  }
+  .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .btn:not(:disabled):hover  { filter: brightness(1.2); transform: translateY(-1px); }
+  .btn:not(:disabled):active { transform: none; }
+  .btn-rec  { background: var(--accent); color: #1a1a2e; }
+  .btn-stop { background: var(--danger);  color: #fff; }
+  .btn-play { background: var(--success); color: #fff; }
+  .btn-main { background: var(--accent2); color: #0d2b27; padding: 10px 20px; font-size: 0.92rem; }
+  .file-label {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 8px 14px; border-radius: 8px;
+    border: 1px dashed var(--border);
+    font-size: 0.86rem; color: var(--dim); cursor: pointer;
+    transition: border-color 0.15s, color 0.15s;
+  }
+  .file-label:hover { border-color: var(--accent); color: var(--accent); }
+  #fileInput { display: none; }
+
+  .status-row {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 0.8rem; color: var(--dim);
+    margin-bottom: 13px; min-height: 18px;
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); flex-shrink: 0; }
+  .dot.rec   { background: var(--danger);  animation: blink 1s ease infinite; }
+  .dot.ready { background: var(--success); }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.15} }
+
+  canvas { display: block; width: 100%; border-radius: 8px; background: #08071a; }
+  #waveCanvas { height: 110px; }
+
+  .metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 13px; }
+  .metric { background: var(--surface2); border-radius: 10px; padding: 10px 8px; text-align: center; }
+  .metric-name { font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.8px; color: var(--dim); }
+  .metric-val  { font-size: 1.05rem; font-weight: 700; font-family: 'Courier New', monospace; color: var(--accent); margin: 4px 0 1px; }
+
+  .mood-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .mood-chip {
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    padding: 12px 6px; border-radius: 10px;
+    background: var(--surface2); border: 1px solid var(--border);
+    cursor: pointer; font-size: 0.74rem; color: var(--dim);
+    transition: border-color 0.15s, color 0.15s, background 0.15s;
+  }
+  .mood-chip .mood-emoji { font-size: 1.3rem; }
+  .mood-chip:hover { border-color: var(--accent); color: var(--text); }
+  .mood-chip.selected {
+    border-color: var(--accent2); color: var(--text);
+    background: rgba(45, 212, 191, 0.1);
+  }
+
+  .empty-state { text-align: center; color: var(--dim); padding: 36px 12px; font-size: 0.86rem; line-height: 1.7; }
+  .sugg-list { display: flex; flex-direction: column; gap: 9px; }
+  .sugg {
+    display: flex; gap: 11px; align-items: flex-start;
+    padding: 12px 13px; border-radius: 10px;
+    background: var(--surface2);
+    border-left: 3px solid var(--accent);
+  }
+  .sugg-ico { font-size: 1.05rem; flex-shrink: 0; margin-top: 1px; }
+  .sugg-content { flex: 1; min-width: 0; }
+  .sugg-title { font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--accent); margin-bottom: 3px; }
+  .sugg-body  { font-size: 0.86rem; color: var(--text); line-height: 1.5; }
+  .sugg.melodic { border-left-color: var(--accent2); }
+  .sugg.melodic .sugg-title { color: var(--accent2); }
+  .sugg.muted { border-left-color: var(--dim); }
+
+  .comp-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-bottom: 12px;
+  }
+  .comp-section { display: flex; flex-direction: column; gap: 9px; }
+  .comp-section-header {
+    display: flex; align-items: center; gap: 7px;
+    font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 1.1px; color: var(--accent);
+    padding-bottom: 6px; border-bottom: 1px solid var(--border);
+    margin-bottom: 1px;
+  }
+  .comp-section-header.melodic { color: var(--accent2); }
+  .comp-footer { display: flex; flex-direction: column; gap: 9px; padding-top: 4px; border-top: 1px solid var(--border); }
+
+  .energy-badge {
+    display: inline-block; font-size: 0.7rem; font-weight: 600;
+    padding: 2px 9px; border-radius: 8px; margin-left: 6px;
+  }
+  .energy-Low    { background: rgba(52,152,219,0.18); color: #5dade2; }
+  .energy-Medium { background: rgba(230,126,34,0.18); color: #e67e22; }
+  .energy-High   { background: rgba(231,76,60,0.18);  color: #e74c3c; }
+
+  .lang-toggle { display: flex; gap: 6px; }
+  .lang-btn {
+    padding: 7px 14px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--surface2); color: var(--dim);
+    font-size: 0.82rem; font-weight: 600; cursor: pointer;
+    transition: border-color 0.15s, color 0.15s, background 0.15s;
+  }
+  .lang-btn:hover { color: var(--text); }
+  .lang-btn.selected { border-color: var(--accent2); color: var(--text); background: rgba(45, 212, 191, 0.12); }
+
+  .lyric-line {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 9px 12px; border-radius: 8px; margin-bottom: 7px;
+    background: var(--surface2); border: 1px solid var(--border);
+    cursor: pointer; font-size: 0.86rem; transition: border-color 0.15s;
+  }
+  .lyric-line:hover { border-color: var(--accent); }
+  .lyric-line .add-ico { color: var(--accent2); font-size: 0.74rem; flex-shrink: 0; }
+
+  .lyrics-textarea {
+    width: 100%; min-height: 140px; margin-top: 6px; padding: 12px;
+    border-radius: 10px; border: 1px solid var(--border);
+    background: #08071a; color: var(--text);
+    font-size: 0.92rem; line-height: 1.6; resize: vertical; font-family: inherit;
+  }
+  .lyrics-textarea:focus { outline: none; border-color: var(--accent); }
+  .lyrics-counter { font-size: 0.74rem; color: var(--dim); margin-top: 6px; text-align: right; }
+
+  .track-toggle { display: flex; gap: 6px; margin-bottom: 12px; }
+  .track-btn {
+    flex: 1; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--surface2); color: var(--dim);
+    font-size: 0.82rem; font-weight: 600; cursor: pointer;
+    transition: border-color 0.15s, color 0.15s, background 0.15s;
+    display: flex; align-items: center; justify-content: center; gap: 5px;
+  }
+  .track-btn:hover { color: var(--text); }
+  .track-btn.selected[data-track="rhythm"]   { border-color: var(--accent);  background: rgba(192,132,252,0.12); color: var(--text); }
+  .track-btn.selected[data-track="melody"]   { border-color: var(--accent2); background: rgba(45,212,191,0.12);  color: var(--text); }
+  .track-btn.selected[data-track="combined"] { border-color: #fbbf24;        background: rgba(251,191,36,0.12);  color: var(--text); }
+
+  .tracks-cols { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+  .comp-section-header.combined { color: #fbbf24; }
+  .track-list { display: flex; flex-direction: column; gap: 7px; margin-top: 4px; }
+  .track-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 11px; border-radius: 9px;
+    background: var(--surface2); border: 1px solid var(--border);
+  }
+  .track-icon { font-size: 1rem; flex-shrink: 0; }
+  .track-info { flex: 1; min-width: 0; }
+  .track-name { font-size: 0.82rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+  .track-meta { font-size: 0.7rem; color: var(--dim); margin-top: 2px; }
+  .track-actions { display: flex; gap: 5px; flex-shrink: 0; }
+  .btn-sm {
+    padding: 4px 9px; border: none; border-radius: 6px;
+    font-size: 0.73rem; font-weight: 600; cursor: pointer;
+    transition: filter 0.12s;
+  }
+  .btn-sm:hover { filter: brightness(1.25); }
+  .btn-play-trk { background: rgba(46,204,113,0.12); color: var(--success); }
+  .btn-del-trk  { background: rgba(231,76,60,0.1);   color: var(--danger); }
+  .save-toast {
+    display: inline-block; font-size: 0.74rem; font-weight: 600; padding: 2px 9px;
+    border-radius: 8px; background: rgba(46,204,113,0.15); color: var(--success);
+    margin-left: 8px; opacity: 0; transition: opacity 0.3s;
+  }
+  .save-toast.show { opacity: 1; }
+
+  @media (max-width: 780px) {
+    .tracks-cols { grid-template-columns: 1fr; }
+    main { grid-template-columns: 1fr; }
+    .span2 { grid-column: 1; }
+    .mood-grid { grid-template-columns: repeat(3, 1fr); }
+    .comp-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <span class="logo">🎼</span>
+  <div class="header-text">
+    <h1>Music Lab</h1>
+    <p>Record or upload an idea, pick a mood, get composition suggestions</p>
+  </div>
+</header>
+
+<main>
+  <!-- Input -->
+  <div class="card">
+    <div class="card-title">Recording</div>
+    <div class="track-toggle">
+      <button class="track-btn selected" data-track="rhythm">&#127937; Rhythm</button>
+      <button class="track-btn" data-track="melody">&#127926; Melody</button>
+      <button class="track-btn" data-track="combined">&#127926;&#127937; Full Track</button>
+    </div>
+    <div class="controls">
+      <button class="btn btn-rec"  id="recBtn">&#9679; Record</button>
+      <button class="btn btn-stop" id="stopBtn" disabled>&#9632; Stop</button>
+      <button class="btn btn-play" id="playBtn" style="display:none">&#9654; Play</button>
+      <label class="file-label" for="fileInput">&#128194; Upload Audio</label>
+      <input type="file" id="fileInput" accept="audio/*">
+    </div>
+    <div class="status-row">
+      <div class="dot" id="dot"></div>
+      <span id="statusMsg">Ready — record from your mic or upload an audio file</span>
+      <span id="recTime" style="display:none;color:var(--danger);font-family:monospace;margin-left:4px">0:00</span>
+    </div>
+    <canvas id="waveCanvas"></canvas>
+    <div class="metrics">
+      <div class="metric">
+        <div class="metric-name">Duration</div>
+        <div class="metric-val" id="mDuration">—</div>
+      </div>
+      <div class="metric">
+        <div class="metric-name">Peak Level</div>
+        <div class="metric-val" id="mPeak">—</div>
+      </div>
+      <div class="metric">
+        <div class="metric-name">Energy</div>
+        <div class="metric-val" id="mEnergy">—</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mood -->
+  <div class="card">
+    <div class="card-title">Mood</div>
+    <div class="mood-grid" id="moodGrid"></div>
+  </div>
+
+  <!-- Saved Tracks -->
+  <div class="card span2">
+    <div class="card-title">Saved Tracks <span class="save-toast" id="saveToast">&#10003; Saved</span></div>
+    <div class="tracks-cols">
+      <div>
+        <div class="comp-section-header">&#127937; Rhythm Tracks</div>
+        <div class="track-list" id="rhythmList">
+          <div class="empty-state" style="padding:16px 0">No rhythm tracks saved yet.</div>
+        </div>
+      </div>
+      <div>
+        <div class="comp-section-header melodic">&#127926; Melody Tracks</div>
+        <div class="track-list" id="melodyList">
+          <div class="empty-state" style="padding:16px 0">No melody tracks saved yet.</div>
+        </div>
+      </div>
+      <div>
+        <div class="comp-section-header combined">&#127926;&#127937; Full Tracks</div>
+        <div class="track-list" id="combinedList">
+          <div class="empty-state" style="padding:16px 0">No full tracks saved yet.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Suggestions -->
+  <div class="card span2">
+    <div class="card-title">Composition Suggestions</div>
+    <div class="controls">
+      <button class="btn btn-main" id="suggestBtn" disabled>&#10024; Get Suggestions</button>
+      <span id="energyNote" style="font-size:0.78rem;color:var(--dim)"></span>
+    </div>
+    <div id="suggestionsArea">
+      <div class="empty-state" id="suggestEmpty">Pick a mood above, then click "Get Suggestions". Adding a recording lets the suggestions adapt to its energy.</div>
+    </div>
+  </div>
+
+  <!-- Lyrics -->
+  <div class="card span2">
+    <div class="card-title">Lyrics Workshop</div>
+    <div class="controls">
+      <div class="lang-toggle" id="langToggle">
+        <button class="lang-btn selected" data-lang="en">English</button>
+        <button class="lang-btn" data-lang="zh">中文</button>
+      </div>
+      <button class="btn" id="newLinesBtn" style="background:var(--surface2);color:var(--text);border:1px solid var(--border)">&#9999;&#65039; New Lines</button>
+    </div>
+    <div id="lyricPrompts">
+      <div class="empty-state">Pick a mood above to get lyric line ideas in English or 中文.</div>
+    </div>
+    <textarea id="lyricsDraft" class="lyrics-textarea" placeholder="Write your lyrics here... click a suggested line to add it."></textarea>
+    <div class="lyrics-counter" id="lyricsCounter">0 characters · 0 words · 0 lines</div>
+  </div>
+</main>
+
+<script>
+(() => {
+  const recBtn = document.getElementById('recBtn');
+  const stopBtn = document.getElementById('stopBtn');
+  const playBtn = document.getElementById('playBtn');
+  const fileInput = document.getElementById('fileInput');
+  const dot = document.getElementById('dot');
+  const statusMsg = document.getElementById('statusMsg');
+  const recTime = document.getElementById('recTime');
+  const waveCanvas = document.getElementById('waveCanvas');
+  const moodGrid = document.getElementById('moodGrid');
+  const suggestBtn = document.getElementById('suggestBtn');
+  const suggestionsArea = document.getElementById('suggestionsArea');
+  const energyNote = document.getElementById('energyNote');
+  const mDuration = document.getElementById('mDuration');
+  const mPeak = document.getElementById('mPeak');
+  const mEnergy = document.getElementById('mEnergy');
+
+  const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  let mediaRecorder = null, micStream = null, recChunks = [];
+  let recTimerInterval = null, recSeconds = 0;
+  let currentAudioURL = null;
+  let energyLevel = null;
+  let selectedMood = null;
+  let playbackEl = null;
+  let lyricsLang = 'en';
+  let currentTrackType = 'rhythm';
+
+  // ---------- IndexedDB ----------
+  const DB_NAME = 'MusicLabDB', DB_VERSION = 1, STORE = 'recordings';
+  let _db = null;
+
+  function dbOpen() {
+    if (_db) return Promise.resolve(_db);
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB_NAME, DB_VERSION);
+      req.onupgradeneeded = e => {
+        const db = e.target.result;
+        if (!db.objectStoreNames.contains(STORE)) {
+          const s = db.createObjectStore(STORE, { keyPath: 'id', autoIncrement: true });
+          s.createIndex('type', 'type', { unique: false });
+        }
+      };
+      req.onsuccess = e => { _db = e.target.result; resolve(_db); };
+      req.onerror   = e => reject(e.target.error);
+    });
+  }
+
+  function dbSave(record) {
+    return dbOpen().then(db => new Promise((resolve, reject) => {
+      const req = db.transaction(STORE, 'readwrite').objectStore(STORE).add(record);
+      req.onsuccess = e => resolve(e.target.result);
+      req.onerror   = e => reject(e.target.error);
+    }));
+  }
+
+  function dbGetByType(type) {
+    return dbOpen().then(db => new Promise((resolve, reject) => {
+      const req = db.transaction(STORE, 'readonly').objectStore(STORE).index('type').getAll(type);
+      req.onsuccess = e => resolve(e.target.result);
+      req.onerror   = e => reject(e.target.error);
+    }));
+  }
+
+  function dbDelete(id) {
+    return dbOpen().then(db => new Promise((resolve, reject) => {
+      const req = db.transaction(STORE, 'readwrite').objectStore(STORE).delete(id);
+      req.onsuccess = () => resolve();
+      req.onerror   = e => reject(e.target.error);
+    }));
+  }
+
+  // ---------- Track type toggle ----------
+  document.querySelectorAll('.track-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.track-btn').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      currentTrackType = btn.dataset.track;
+    });
+  });
+
+  const MOODS = [
+    { id: 'happy',      emoji: '😊', label: 'Happy' },
+    { id: 'sad',        emoji: '😢', label: 'Sad' },
+    { id: 'energetic',  emoji: '⚡', label: 'Energetic' },
+    { id: 'calm',       emoji: '🌊', label: 'Calm' },
+    { id: 'romantic',   emoji: '💜', label: 'Romantic' },
+    { id: 'dark',       emoji: '🌑', label: 'Dark' },
+    { id: 'nostalgic',  emoji: '📼', label: 'Nostalgic' },
+    { id: 'epic',       emoji: '🛡️', label: 'Epic' },
+    { id: 'mysterious', emoji: '🔮', label: 'Mysterious' },
+  ];
+
+  const MOOD_DATA = {
+    happy: {
+      keys: ['C Major', 'G Major', 'D Major'],
+      tempo: [110, 132],
+      progressions: ['I – V – vi – IV', 'I – IV – V – I', 'vi – IV – I – V'],
+      instruments: ['Ukulele or acoustic guitar strums', 'Bright synth pads', 'Claps and tambourine', 'Glockenspiel or marimba accents'],
+      rhythm: ['Bouncy eighth-note strumming', 'Four-on-the-floor with syncopated hi-hats'],
+      beat: ['Kick on 1&3, handclap on 2&4 with tambourine', 'Bright 16th-note hi-hats with occasional open hat on offbeat'],
+      timeFeel: ['Straight 4/4 with a bright lift', 'Upbeat cut-time feel — two in a bar'],
+      melodyDirection: ['Ascending stepwise phrases that resolve upward on the tonic', 'Short catchy motifs with a wide upward leap on the hook'],
+      leadInstrument: ['Acoustic guitar lead or bright piano right-hand', 'Synth lead with a sine-wave top and gentle attack'],
+      production: ['Keep the mix bright — boost upper mids slightly', 'Layer a subtle vocal double on the chorus'],
+    },
+    sad: {
+      keys: ['A Minor', 'D Minor', 'E Minor'],
+      tempo: [60, 80],
+      progressions: ['i – VI – III – VII', 'i – iv – v – i', 'i – VII – VI – VII'],
+      instruments: ['Solo piano or felt piano', 'Sparse strings (cello/violin)', 'Soft fingerpicked guitar'],
+      rhythm: ['Rubato — let phrases breathe', 'Minimal percussion, maybe just a brushed snare'],
+      beat: ['Sparse kick with long decay, brushed snare on 2&4', 'Slow breathing hits — no fills, wide space between strikes'],
+      timeFeel: ['Slow 4/4 with rubato stretching', 'Gentle 6/8 — three pulses per bar, melancholic lilt'],
+      melodyDirection: ['Descending phrases that fall at phrase endings', 'Stepwise motion with pauses on exposed, vulnerable intervals'],
+      leadInstrument: ['Solo piano carrying the main melodic line', 'Cello or violin in its lower register for intimacy'],
+      production: ['Add long reverb tails for space', 'Keep dynamics wide — let quiet sections stay quiet'],
+    },
+    energetic: {
+      keys: ['E Major', 'A Major', 'B Major'],
+      tempo: [128, 150],
+      progressions: ['I – V – vi – IV', 'vi – IV – I – V', 'I – bVII – IV – I'],
+      instruments: ['Distorted electric guitar', 'Driving four-on-the-floor drums', 'Synth bass with sidechain pump'],
+      rhythm: ['Sixteenth-note hi-hat patterns', 'Punchy syncopated bassline'],
+      beat: ['Kick on every beat (four-on-the-floor), tight rimshot snare on 2&4', 'Punchy kick on 1 and the "and" of 2, driving 16th-note hats'],
+      timeFeel: ['Tight straight 4/4 — no swing', 'Half-time verse into full-time chorus for the drop'],
+      melodyDirection: ['Wide interval leaps and rapid ascending runs', 'Short punchy phrases with a driving pickup note into the beat'],
+      leadInstrument: ['Distorted electric guitar lead with palm mutes and bends', 'Aggressive synth lead with portamento and saw wave'],
+      production: ['Compress the drum bus for punch', 'Use a riser into the drop/chorus'],
+    },
+    calm: {
+      keys: ['F Major', 'C Major', 'D Major (lydian feel)'],
+      tempo: [60, 80],
+      progressions: ['I – iii – vi – IV', 'I – V – I – IV', 'Imaj7 – IVmaj7 – I'],
+      instruments: ['Soft electric piano (Rhodes)', 'Ambient pads', 'Gentle acoustic fingerstyle'],
+      rhythm: ['Loose, unhurried groove', 'Brushed drums, or none at all'],
+      beat: ['Featherweight brushed snare and soft kick — no fills', 'Light hi-hat taps with no kick; let silence carry the pulse'],
+      timeFeel: ['Loose 4/4, laid back behind the beat', '6/8 floating feel — two gentle swells per bar'],
+      melodyDirection: ['Smooth stepwise movement — very few large leaps', 'Long sustained notes resolving with a gentle half-step fall'],
+      leadInstrument: ['Rhodes piano or nylon-string guitar as the melodic voice', 'Lap steel or pedal steel — slow bends for warmth'],
+      production: ['Use gentle low-pass filtering for warmth', 'Keep reverb wide but not washy'],
+    },
+    romantic: {
+      keys: ['Eb Major', 'Ab Major', 'Db Major'],
+      tempo: [70, 95],
+      progressions: ['I – vi – ii – V', 'IV – I – vi – V', 'I – V – vi – iii'],
+      instruments: ['Warm strings section', 'Nylon-string guitar', 'Saxophone or muted trumpet'],
+      rhythm: ['Gentle swing or shuffle feel', 'Soft brushed snare on 2 and 4'],
+      beat: ['Rim-tap snare with light kick, swung hi-hats barely felt', 'Brushed snare on 2&4, soft kick on beat 1 only'],
+      timeFeel: ['Swung 12/8 — four triplet pulses per bar', 'Flowing 4/4 with a relaxed behind-the-beat feel'],
+      melodyDirection: ['Lingering on chord tones with wide rising leaps on key emotional words', 'Phrases that arc upward to a peak then resolve gently downward'],
+      leadInstrument: ['Nylon-string guitar or tenor saxophone as the lead voice', 'Muted trumpet or warm concert flute'],
+      production: ['Double-track vocals for intimacy', 'Add subtle tape saturation for warmth'],
+    },
+    dark: {
+      keys: ['D Minor', 'C# Minor', 'F# Minor'],
+      tempo: [80, 110],
+      progressions: ['i – bVI – bVII – i', 'i – iv – bVII – iv', 'i – bII – i'],
+      instruments: ['Detuned synths', 'Heavy distorted bass', 'Industrial or processed percussion'],
+      rhythm: ['Tense, off-kilter rhythms', 'Sparse hits with long silences'],
+      beat: ['Heavy kick with long low decay, distorted clap on 2&4', 'Industrial claps landing slightly late — unsettling, pitch-shifted kick hits'],
+      timeFeel: ['Heavy 4/4 half-time feel — two big pulses per bar', 'Irregular 5/4 or 7/8 to keep the listener off-balance'],
+      melodyDirection: ['Chromatic half-step movements and deliberately unresolved phrases', 'Phrases that descend unexpectedly or land on a dissonant non-chord tone'],
+      leadInstrument: ['Detuned synth lead with parallel fifths for density', 'Cello bowing sul ponticello — harsh, edgy timbre'],
+      production: ['Add distortion or bitcrush to textures', 'Use dissonant layering for unease'],
+    },
+    nostalgic: {
+      keys: ['G Major', 'C Major', 'E Minor'],
+      tempo: [85, 105],
+      progressions: ['I – V – vi – iii – IV', 'vi – IV – I – V', 'I – iii – IV – V'],
+      instruments: ['Warm tape-saturated piano', 'Vinyl crackle / lo-fi texture', 'Mellotron or warm pad'],
+      rhythm: ['Laid-back boom-bap feel', 'Loose, human-feel drums (slightly off-grid)'],
+      beat: ['Boom-bap kick on 1&3, vinyl-snap snare on 2&4', 'Swung 16th-note hats with occasional rimshot; loose, human timing'],
+      timeFeel: ['Swung 4/4 (boom-bap swing ratio ~60/40)', 'Laid-back straight 4/4 — drums push slightly behind the grid'],
+      melodyDirection: ['Pentatonic meandering with a clear arch shape per phrase', 'Simple diatonic phrases with emotional peaks held on sustained notes'],
+      leadInstrument: ['Warm tape-saturated piano or mellotron flute', 'Lo-fi electric piano or a vintage Prophet-style synth'],
+      production: ['Roll off highs for a vintage tone', 'Add subtle wow/flutter or vinyl noise'],
+    },
+    epic: {
+      keys: ['D Minor', 'C Minor', 'G Minor'],
+      tempo: [90, 120],
+      progressions: ['i – VI – III – VII', 'i – v – VI – III', 'i – VII – VI – VII'],
+      instruments: ['Full orchestral strings and brass', 'Taiko-style epic percussion', 'Choir pads'],
+      rhythm: ['Building ostinato patterns', 'Massive downbeats with rolling toms'],
+      beat: ['Orchestral bass drum on beat 1, rolling snare fill every 2 bars', 'Powerful downbeat kicks with triplet tom fills building into the chorus'],
+      timeFeel: ['Driving 4/4 — every beat lands with weight', 'Slow 3/4 for a cinematic sweep, then shift to 4/4 on the climax'],
+      melodyDirection: ['Broad sweeping phrases with a dramatic high note at the apex', 'A motif that begins low and climbs an octave into the final phrase'],
+      leadInstrument: ['French horn or solo trumpet carrying the main theme', 'Orchestral strings in octave unison as the lead melodic voice'],
+      production: ['Layer for a wide, cinematic stereo image', 'Build dynamics from sparse to massive'],
+    },
+    mysterious: {
+      keys: ['E Minor', 'B Minor', 'F# Minor'],
+      tempo: [70, 100],
+      progressions: ['i – bII – i', 'i – iv – bVI – V', 'i – bVII – iv'],
+      instruments: ['Sparse plucked synths', 'Bowed psaltery or eerie strings', 'Subtle granular textures'],
+      rhythm: ['Irregular, asymmetric meters (5/4, 7/8)', 'Sparse percussion with unpredictable accents'],
+      beat: ['Sparse irregular kick placement — beats deliberately withheld', 'Syncopated rimshots and ghosted hi-hat hits that avoid the downbeat'],
+      timeFeel: ['Asymmetric 5/4 or 7/8 — listener never settles into a pulse', 'Slow 4/4 with deliberate rhythmic holes and silence as punctuation'],
+      melodyDirection: ['Chromatic or modal phrases that avoid clear cadential resolution', 'Sparse long notes separated by silence — let the gaps carry meaning'],
+      leadInstrument: ['Bowed bass or bowed guitar harmonics for an eerie, hollow tone', 'Sparse FM or wavetable synth — glassy, bell-like, slightly out of tune'],
+      production: ['Use filtered automation to create movement', 'Pan elements asymmetrically for unease'],
+    },
+  };
+
+  const LYRIC_BANK = {
+    happy: {
+      en: ['Sunshine spilling through an open door', 'We laughed until the streetlights came on', 'Every small thing feels like a gift today', 'Dancing barefoot on the kitchen floor', 'You make the ordinary days feel golden'],
+      zh: ['阳光洒在敞开的门前', '我们笑到路灯亮起', '今天的小事都像礼物', '赤脚在厨房地板上跳舞', '你让平凡的日子也发光'],
+    },
+    sad: {
+      en: ['The room still smells like you were here', 'I keep your voicemail just to hear you breathe', 'Empty chair where you used to sit', "I'm folding laundry that isn't mine to fold", "Some doors don't close, they just stay open and cold"],
+      zh: ['房间还留着你的味道', '我留着语音信箱 只为听你呼吸', '你坐过的椅子如今空着', '我叠着不属于我的衣服', '有些门不会关上 只是敞开着 冷冷的'],
+    },
+    energetic: {
+      en: ['Heartbeat matching the bassline now', "We're running red lights, chasing the sound", 'Sparks fly when the chorus hits', 'No brakes, no fear, just go', 'Turn it up till the speakers shake'],
+      zh: ['心跳跟上了贝斯的节奏', '我们闯过红灯 追着声音跑', '副歌响起的瞬间火花四溅', '没有刹车 没有恐惧 只管往前冲', '把音量开到音箱都在抖'],
+    },
+    calm: {
+      en: ['Let the evening settle like dust', 'Breathing slow, the world gets quiet', "Tea going cold, and that's alright", 'Waves keep time better than any clock', 'Nothing to fix, just here, just now'],
+      zh: ['让夜色像尘埃一样落定', '呼吸渐缓 世界也安静下来', '茶凉了也无妨', '海浪比任何时钟都更懂节奏', '无需修补 只是此刻 只是此地'],
+    },
+    romantic: {
+      en: ['Your name sounds like a song I know by heart', 'Slow dancing with no music on', 'I memorized the way you say goodnight', 'Falling for you was never a choice', "You're the warmest room in winter"],
+      zh: ['你的名字像我早已熟记的歌', '没有音乐 我们也慢慢跳着舞', '我记住了你说晚安的样子', '爱上你 从来不是我能选择的', '你是冬天里最温暖的房间'],
+    },
+    dark: {
+      en: ['There\'s a wolf behind this smile', 'I buried it, but it kept digging back out', 'The mirror lies less than people do', 'Static in my head where the silence should be', 'Some shadows follow you home'],
+      zh: ['这个微笑背后藏着一只狼', '我埋葬了它 它却挖了出来', '镜子比人更少说谎', '本该安静的地方全是杂音', '有些影子会跟你回家'],
+    },
+    nostalgic: {
+      en: ["We were young in a way we didn't notice", 'That song still smells like summer 2009', 'Polaroids fading but the laughter stays loud', 'Back when the whole world fit in one backyard', 'I can still hear the screen door slam'],
+      zh: ['我们曾经年轻 却浑然不觉', '那首歌还带着夏天的味道', '拍立得褪色了 笑声却还很响', '那时整个世界 就是一个后院', '我还能听见纱门关上的声音'],
+    },
+    epic: {
+      en: ['We rise where the others fell', 'One more breath before the world ends or begins', 'Banners torn but still held high', 'This is the hill we chose to stand on', 'Let the thunder know our names'],
+      zh: ['我们在他人倒下的地方站起', '在世界终结或重生前 再吸一口气', '旗帜破了 仍高高举起', '这是我们选择坚守的山丘', '让雷声记住我们的名字'],
+    },
+    mysterious: {
+      en: ["There's a door in this song that doesn't open yet", "Something's watching from the third verse", "I know the answer, I just won't say", "Footsteps that don't belong to anyone here", 'The truth is humming just under the bassline'],
+      zh: ['这首歌里有一扇还未打开的门', '第三段歌词里 有什么在注视着', '我知道答案 只是不愿说出', '这里没有人 却有脚步声', '真相就在贝斯线下轻轻嗡鸣'],
+    },
+  };
+
+  // ---------- Mood chips ----------
+  MOODS.forEach(m => {
+    const chip = document.createElement('div');
+    chip.className = 'mood-chip';
+    chip.dataset.mood = m.id;
+    chip.innerHTML = `<span class="mood-emoji">${m.emoji}</span><span>${m.label}</span>`;
+    chip.addEventListener('click', () => {
+      document.querySelectorAll('.mood-chip').forEach(c => c.classList.remove('selected'));
+      chip.classList.add('selected');
+      selectedMood = m.id;
+      suggestBtn.disabled = false;
+      renderLyricPrompts();
+    });
+    moodGrid.appendChild(chip);
+  });
+
+  // ---------- Recording ----------
+  recBtn.addEventListener('click', async () => {
+    try {
+      micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (err) {
+      statusMsg.textContent = 'Microphone access denied or unavailable — try uploading a file instead.';
+      return;
+    }
+    recChunks = [];
+    mediaRecorder = new MediaRecorder(micStream);
+    mediaRecorder.ondataavailable = e => { if (e.data.size > 0) recChunks.push(e.data); };
+    mediaRecorder.onstop = async () => {
+      const blob = new Blob(recChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+      micStream.getTracks().forEach(t => t.stop());
+      const name = `Recording · ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
+      await loadAudioFromBlob(blob, name);
+    };
+    mediaRecorder.start();
+    recBtn.disabled = true;
+    stopBtn.disabled = false;
+    playBtn.style.display = 'none';
+    dot.className = 'dot rec';
+    statusMsg.textContent = 'Recording…';
+    recSeconds = 0;
+    recTime.style.display = 'inline';
+    recTime.textContent = '0:00';
+    recTimerInterval = setInterval(() => {
+      recSeconds++;
+      const m = Math.floor(recSeconds / 60), s = recSeconds % 60;
+      recTime.textContent = `${m}:${s.toString().padStart(2, '0')}`;
+    }, 1000);
+  });
+
+  stopBtn.addEventListener('click', () => {
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+    clearInterval(recTimerInterval);
+    recTime.style.display = 'none';
+    recBtn.disabled = false;
+    stopBtn.disabled = true;
+    dot.className = 'dot ready';
+    statusMsg.textContent = 'Recording captured — analyzing…';
+  });
+
+  fileInput.addEventListener('change', async () => {
+    const file = fileInput.files[0];
+    if (!file) return;
+    statusMsg.textContent = `Loaded "${file.name}" — analyzing…`;
+    await loadAudioFromBlob(file, file.name);
+    fileInput.value = '';
+  });
+
+  playBtn.addEventListener('click', () => {
+    if (!currentAudioURL) return;
+    if (playbackEl && !playbackEl.paused) { playbackEl.pause(); return; }
+    playbackEl = new Audio(currentAudioURL);
+    playbackEl.play();
+  });
+
+  async function loadAudioFromBlob(blob, name) {
+    if (currentAudioURL) URL.revokeObjectURL(currentAudioURL);
+    currentAudioURL = URL.createObjectURL(blob);
+    playBtn.style.display = 'inline-flex';
+    let duration = 0;
+    try {
+      const arrayBuffer = await blob.arrayBuffer();
+      const audioBuffer = await audioCtx.decodeAudioData(arrayBuffer.slice(0));
+      drawWaveform(audioBuffer);
+      computeMetrics(audioBuffer);
+      duration = audioBuffer.duration;
+      dot.className = 'dot ready';
+      statusMsg.textContent = 'Audio ready — pick a mood and get suggestions';
+    } catch (err) {
+      dot.className = 'dot ready';
+      statusMsg.textContent = 'Audio loaded (waveform preview unavailable for this format)';
+    }
+    await dbSave({
+      type: currentTrackType,
+      name: name || 'Untitled',
+      blob,
+      mimeType: blob.type,
+      duration,
+      timestamp: Date.now(),
+    });
+    showSaveToast();
+    await refreshTrackLists();
+  }
+
+  function showSaveToast() {
+    const t = document.getElementById('saveToast');
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2000);
+  }
+
+  function drawWaveform(audioBuffer) {
+    const ctx = waveCanvas.getContext('2d');
+    const dpr = window.devicePixelRatio || 1;
+    const w = waveCanvas.clientWidth, h = waveCanvas.clientHeight || 110;
+    waveCanvas.width = w * dpr;
+    waveCanvas.height = h * dpr;
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, w, h);
+
+    const data = audioBuffer.getChannelData(0);
+    const buckets = Math.min(400, w);
+    const step = Math.floor(data.length / buckets) || 1;
+    const mid = h / 2;
+    ctx.fillStyle = '#c084fc';
+    for (let i = 0; i < buckets; i++) {
+      let min = 1, max = -1;
+      const start = i * step;
+      for (let j = start; j < start + step && j < data.length; j++) {
+        const v = data[j];
+        if (v < min) min = v;
+        if (v > max) max = v;
+      }
+      const x = (i / buckets) * w;
+      const barW = Math.max(1, w / buckets - 1);
+      ctx.fillRect(x, mid + min * mid, barW, Math.max(1, (max - min) * mid));
+    }
+  }
+
+  function computeMetrics(audioBuffer) {
+    const data = audioBuffer.getChannelData(0);
+    let peak = 0, sumSq = 0;
+    for (let i = 0; i < data.length; i++) {
+      const v = Math.abs(data[i]);
+      if (v > peak) peak = v;
+      sumSq += data[i] * data[i];
+    }
+    const rms = Math.sqrt(sumSq / data.length);
+    mDuration.textContent = audioBuffer.duration.toFixed(1) + 's';
+    mPeak.textContent = peak.toFixed(2);
+
+    if (rms < 0.05) energyLevel = 'Low';
+    else if (rms < 0.15) energyLevel = 'Medium';
+    else energyLevel = 'High';
+    mEnergy.textContent = energyLevel;
+    energyNote.innerHTML = `Detected energy from your recording: <span class="energy-badge energy-${energyLevel}">${energyLevel}</span>`;
+  }
+
+  // ---------- Suggestions ----------
+  suggestBtn.addEventListener('click', () => {
+    if (!selectedMood) return;
+    renderSuggestions(selectedMood);
+  });
+
+  function pick(arr, biasHigh) {
+    if (!arr || arr.length === 0) return '';
+    if (biasHigh === undefined) return arr[Math.floor(Math.random() * arr.length)];
+    const idx = biasHigh ? Math.min(arr.length - 1, Math.floor(arr.length / 2) + Math.floor(Math.random() * Math.ceil(arr.length / 2)))
+                          : Math.floor(Math.random() * Math.ceil(arr.length / 2));
+    return arr[idx];
+  }
+
+  function suggCard(icon, title, body, cls = '') {
+    return `<div class="sugg${cls ? ' ' + cls : ''}">
+      <div class="sugg-ico">${icon}</div>
+      <div class="sugg-content">
+        <div class="sugg-title">${title}</div>
+        <div class="sugg-body">${body}</div>
+      </div>
+    </div>`;
+  }
+
+  function renderSuggestions(moodId) {
+    const data = MOOD_DATA[moodId];
+    const biasHigh = energyLevel === 'High' ? true : energyLevel === 'Low' ? false : undefined;
+
+    const bpmLow = data.tempo[0], bpmHigh = data.tempo[1];
+    let bpm;
+    if (energyLevel === 'Low') bpm = Math.round(bpmLow + (bpmHigh - bpmLow) * 0.2);
+    else if (energyLevel === 'High') bpm = Math.round(bpmLow + (bpmHigh - bpmLow) * 0.8);
+    else bpm = Math.round((bpmLow + bpmHigh) / 2);
+
+    suggestionsArea.innerHTML = `
+      <div class="comp-grid">
+        <div class="comp-section">
+          <div class="comp-section-header">&#127937; Rhythmic Line</div>
+          ${suggCard('⏱️', 'Tempo', `~${bpm} BPM &nbsp;<span style="color:var(--dim);font-size:0.78rem">(range ${bpmLow}–${bpmHigh})</span>`)}
+          ${suggCard('🎵', 'Time Feel', pick(data.timeFeel, biasHigh))}
+          ${suggCard('🥁', 'Groove Pattern', pick(data.rhythm, biasHigh))}
+          ${suggCard('🪘', 'Beat Character', pick(data.beat, biasHigh))}
+        </div>
+        <div class="comp-section">
+          <div class="comp-section-header melodic">&#127926; Melodic Line</div>
+          ${suggCard('🎹', 'Key & Scale', pick(data.keys), 'melodic')}
+          ${suggCard('🎼', 'Chord Progression', pick(data.progressions), 'melodic')}
+          ${suggCard('〰️', 'Melody Direction', pick(data.melodyDirection), 'melodic')}
+          ${suggCard('🎸', 'Lead Instrument', pick(data.leadInstrument, biasHigh), 'melodic')}
+        </div>
+      </div>
+      <div class="comp-footer">
+        ${suggCard('🎛️', 'Production Tip', pick(data.production), 'muted')}
+        ${suggCard('✍️', 'Lyric / Theme Spark', pick(LYRIC_BANK[moodId][lyricsLang]), 'muted')}
+      </div>
+      <div class="controls" style="margin-top:13px;margin-bottom:0">
+        <button class="btn" id="shuffleBtn" style="background:var(--surface2);color:var(--text);border:1px solid var(--border)">&#128256; Shuffle</button>
+      </div>
+    `;
+    document.getElementById('shuffleBtn').addEventListener('click', () => renderSuggestions(moodId));
+  }
+
+  // ---------- Saved Tracks ----------
+  function fmtDuration(secs) {
+    const m = Math.floor(secs / 60), s = Math.floor(secs % 60);
+    return secs > 0 ? `${m}:${s.toString().padStart(2, '0')}` : '—';
+  }
+
+  function renderTrackList(containerId, tracks, type) {
+    const el = document.getElementById(containerId);
+    if (!tracks.length) {
+      el.innerHTML = `<div class="empty-state" style="padding:16px 0">No ${type} tracks saved yet.</div>`;
+      return;
+    }
+    el.innerHTML = tracks.map(t => `
+      <div class="track-item">
+        <span class="track-icon">${type === 'rhythm' ? '🥁' : type === 'melody' ? '🎵' : '🎶'}</span>
+        <div class="track-info">
+          <span class="track-name" title="${t.name}">${t.name}</span>
+          <span class="track-meta">${fmtDuration(t.duration)} · ${new Date(t.timestamp).toLocaleDateString()} ${new Date(t.timestamp).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</span>
+        </div>
+        <div class="track-actions">
+          <button class="btn-sm btn-play-trk" data-id="${t.id}">&#9654;</button>
+          <button class="btn-sm btn-del-trk"  data-id="${t.id}">&#10005;</button>
+        </div>
+      </div>
+    `).join('');
+
+    el.querySelectorAll('.btn-play-trk').forEach(btn => {
+      const id = Number(btn.dataset.id);
+      const record = tracks.find(r => r.id === id);
+      btn.addEventListener('click', () => {
+        if (!record) return;
+        const url = URL.createObjectURL(record.blob);
+        const audio = new Audio(url);
+        audio.play();
+        audio.onended = () => URL.revokeObjectURL(url);
+      });
+    });
+
+    el.querySelectorAll('.btn-del-trk').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        await dbDelete(Number(btn.dataset.id));
+        await refreshTrackLists();
+      });
+    });
+  }
+
+  async function refreshTrackLists() {
+    const [rhythm, melody, combined] = await Promise.all([
+      dbGetByType('rhythm'),
+      dbGetByType('melody'),
+      dbGetByType('combined'),
+    ]);
+    renderTrackList('rhythmList',   rhythm,   'rhythm');
+    renderTrackList('melodyList',   melody,   'melody');
+    renderTrackList('combinedList', combined, 'combined');
+  }
+
+  refreshTrackLists();
+
+  // ---------- Lyrics Workshop ----------
+  const lyricPrompts = document.getElementById('lyricPrompts');
+  const lyricsDraft = document.getElementById('lyricsDraft');
+  const lyricsCounter = document.getElementById('lyricsCounter');
+  let currentLyricLines = [];
+
+  function renderLyricPrompts() {
+    if (!selectedMood) {
+      lyricPrompts.innerHTML = '<div class="empty-state">Pick a mood above to get lyric line ideas in English or 中文.</div>';
+      return;
+    }
+    currentLyricLines = [...LYRIC_BANK[selectedMood][lyricsLang]].sort(() => Math.random() - 0.5).slice(0, 4);
+    lyricPrompts.innerHTML = currentLyricLines.map(line => `
+      <div class="lyric-line">
+        <span>${line}</span>
+        <span class="add-ico">+ Add</span>
+      </div>
+    `).join('');
+    lyricPrompts.querySelectorAll('.lyric-line').forEach((el, i) => {
+      el.addEventListener('click', () => {
+        lyricsDraft.value = lyricsDraft.value ? lyricsDraft.value + '\n' + currentLyricLines[i] : currentLyricLines[i];
+        lyricsDraft.focus();
+        updateLyricsCounter();
+      });
+    });
+  }
+
+  function updateLyricsCounter() {
+    const text = lyricsDraft.value;
+    const chars = text.replace(/\s/g, '').length;
+    const words = (text.trim().match(/[A-Za-z']+/g) || []).length;
+    const lineCount = text.trim() === '' ? 0 : text.split('\n').filter(l => l.trim() !== '').length;
+    lyricsCounter.textContent = `${chars} characters · ${words} words · ${lineCount} lines`;
+  }
+
+  document.querySelectorAll('.lang-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.lang-btn').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      lyricsLang = btn.dataset.lang;
+      lyricsDraft.placeholder = lyricsLang === 'zh'
+        ? '在这里写下你的歌词... 点击建议句可以加入草稿。'
+        : 'Write your lyrics here... click a suggested line to add it.';
+      renderLyricPrompts();
+    });
+  });
+
+  document.getElementById('newLinesBtn').addEventListener('click', renderLyricPrompts);
+  lyricsDraft.addEventListener('input', updateLyricsCounter);
+})();
+</script>
+</body>
+</html>
